@@ -21,5 +21,6 @@ clean_clustered.csv
 .idea/
 __pycache__/
 *.pyc
+.ipynb_checkpoints/
 _screen.png
 .DS_Store

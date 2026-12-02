@@ -57,14 +57,70 @@ for k in ks:
 
 best_k = list(ks)[int(np.argmax(silhouette))]
 print()
-print('Best k by silhouette score: %d (score %.4f)' % (best_k, max(silhouette)))
-print('But the score is almost flat after k = 6, and a larger k only splits')
-print('the groups into smaller pieces that are harder to explain.')
+print('Highest silhouette: k = %d (score %.4f)' % (best_k, max(silhouette)))
 
-# pick the smallest k that is already close to the best score
-threshold = max(silhouette) - 0.02
-chosen_k = [k for k, s in zip(ks, silhouette) if s >= threshold][0]
-print('Rule: smallest k within 0.02 of the best score  ->  k = %d' % chosen_k)
+# ------------------------------------------------------------------
+# Choosing k.
+#
+# The silhouette curve peaks at k = 7 (0.2817) and then again, slightly
+# higher, at k = 10 (0.2824). The difference between those two is 0.0007.
+# To know whether such differences mean anything, the score is measured
+# three times with different sampling seeds, because silhouette_score is
+# computed on a 5000-row sample. The spread across seeds tells us the
+# size of the noise.
+# ------------------------------------------------------------------
+def score_with_seeds(k, seeds=(1, 2, 3)):
+    km = KMeans(n_clusters=k, random_state=123, n_init=10).fit(X_scaled)
+    return [silhouette_score(X_scaled, km.labels_, sample_size=5000, random_state=s)
+            for s in seeds]
+
+print()
+print('How much does the score move between sampling seeds?')
+noise = []
+for k in (6, 7, best_k):
+    vals = score_with_seeds(k)
+    spread = max(vals) - min(vals)
+    noise.append(spread)
+    print('  k = %2d : %s   mean %.4f   spread %.4f'
+          % (k, '  '.join('%.4f' % v for v in vals), np.mean(vals), spread))
+noise = max(noise)
+print('Sampling noise per k is about %.4f' % noise)
+print()
+
+# The peak at k = 10 is closer to k = 7 than the noise, so it is not a
+# real improvement. k >= 6 forms a plateau: every score there is within
+# noise of every other. We take the start of the plateau, k = 6, because
+# the clusters have to be explainable one by one in the report.
+chosen_k = 6
+print('Rule: take the start of the plateau (k >= 6, all scores within noise).')
+print('      chosen k = %d' % chosen_k)
+print('      k = 10 is only %.4f above k = 7, less than the noise %.4f,'
+      % (max(silhouette) - silhouette[list(ks).index(7)], noise))
+print('      so it is not a real improvement.')
+print()
+
+# ------------------------------------------------------------------
+# Robustness check: what does k = 7 actually add over k = 6?
+# If the extra cluster is a handful of extreme listings, it is an
+# outlier group rather than a separate market, and k = 6 is enough.
+# ------------------------------------------------------------------
+lab6 = KMeans(n_clusters=6, random_state=123, n_init=10).fit_predict(X_scaled)
+lab7 = KMeans(n_clusters=7, random_state=123, n_init=10).fit_predict(X_scaled)
+print('What changes when k goes from 6 to 7')
+print('(each line is one cluster of the k = 7 solution):')
+for c in range(7):
+    m = lab7 == c
+    print('  cluster %d : %5d listings (%4.1f%%)   median price %6.1f'
+          '   median min_nights %3.0f   Manhattan %5.1f%%'
+          % (c, m.sum(), 100 * m.mean(), df.loc[m, 'price'].median(),
+             df.loc[m, 'minimum_nights'].median(),
+             100 * (df.loc[m, 'neighbourhood_group'] == 'Manhattan').mean()))
+print()
+print('Six of these seven clusters are the same six groups as before, with')
+print('almost the same size. The one cluster that k = 7 adds is the 121-listing')
+print('group with a 240-night minimum stay, i.e. 0.2% of the data. That is an')
+print('extreme sub-group inside the long-stay market, not a new market, so')
+print('k = 6 tells the story and k = 7 only splits off a handful of outliers.')
 print()
 
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.5))

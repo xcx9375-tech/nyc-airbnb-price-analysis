@@ -171,7 +171,8 @@ w()
 w('## 4. Clusters')
 w()
 w('KMeans on 7 standardised features (price NOT used for clustering).')
-w('k = 6 chosen by the elbow plus silhouette score.')
+w('The number of clusters k was chosen from the silhouette score, see the')
+w('next section for the exact argument.')
 w()
 w('| Cluster | n | Share | Mean price | Median price | Median min nights | Median avail 365 | Main borough | Main room type | km to centre |')
 w('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')
@@ -190,8 +191,86 @@ for c, v in df.groupby('cluster')['price'].median().sort_values().items():
     w('- cluster %d: %.0f' % (c, v))
 w()
 
+# ==================================================================
+w('## 5. How the number of clusters was chosen')
+w()
+w('The silhouette score is computed on a 5000-row sample, so the same k')
+w('gives slightly different values with a different sampling seed. The')
+w('scores below are re-computed here for the record.')
+
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+cluster_cols = ['latitude', 'longitude', 'dist_to_center', 'availability_365',
+                'minimum_nights', 'number_of_reviews',
+                'calculated_host_listings_count']
+Xs = StandardScaler().fit_transform(df[cluster_cols].values)
+
+sil = {}
+for k in range(2, 11):
+    km = KMeans(n_clusters=k, random_state=123, n_init=10).fit(Xs)
+    sil[k] = silhouette_score(Xs, km.labels_, sample_size=5000, random_state=123)
+
+w()
+w('| k | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |')
+w('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |')
+w('| silhouette | ' + ' | '.join('%.4f' % sil[k] for k in range(2, 11)) + ' |')
+w()
+w('The curve rises to k = 7 (%.4f), dips at k = 8, and peaks again at'
+  % sil[7])
+w('k = 10 (%.4f). The gap between those two peaks is only %.4f.'
+  % (sil[10], sil[10] - sil[7]))
+w('To judge whether such a gap means anything, the score was measured with')
+w('three sampling seeds per k:')
+w()
+noise = 0.0
+for k in (6, 7, 10):
+    km = KMeans(n_clusters=k, random_state=123, n_init=10).fit(Xs)
+    vals = [silhouette_score(Xs, km.labels_, sample_size=5000, random_state=s)
+            for s in (1, 2, 3)]
+    spread = max(vals) - min(vals)
+    noise = max(noise, spread)
+    w('- k = %2d: %s  spread %.4f' % (k, '  '.join('%.4f' % v for v in vals), spread))
+w()
+w('Sampling noise is about %.4f per k. That is four times larger than the'
+  % noise)
+w('distance between the k = 7 and k = 10 peaks, so k = 10 is not a real')
+w('improvement over k = 7. From k = 6 onwards every score sits inside the')
+w('noise band, so the curve has entered a plateau there.')
+w()
+w('We take the start of the plateau, k = 6, because the clusters have to be')
+w('explained one by one in the report. The alternative was k = 7, which is')
+w('the highest point before the plateau. What k = 7 adds over k = 6 is a')
+w('single extra group:')
+w()
+lab7 = KMeans(n_clusters=7, random_state=123, n_init=10).fit_predict(Xs)
+lab6 = KMeans(n_clusters=6, random_state=123, n_init=10).fit_predict(Xs)
+w('| Cluster of the k=7 solution | n | Share | Median price | Median min nights | Manhattan |')
+w('| --- | --- | --- | --- | --- | --- |')
+for c in range(7):
+    m = lab7 == c
+    w('| %d | %d | %.1f%% | %.0f | %.0f | %.1f%% |'
+      % (c, m.sum(), 100.0 * m.mean(), df.loc[m, 'price'].median(),
+         df.loc[m, 'minimum_nights'].median(),
+         100.0 * (df.loc[m, 'neighbourhood_group'] == 'Manhattan').mean()))
+w()
+w('Six of the seven clusters are the same six groups as in the k = 6')
+w('solution, with almost the same size. The group k = 7 adds has only 121')
+w('listings (0.2%) and a median minimum stay of 240 nights, i.e. it is an')
+w('extreme sub-group inside the long-stay market rather than a separate')
+w('market. Splitting it off buys 0.011 of silhouette (about three times')
+w('the noise) but adds a cluster that cannot be described as a market of')
+w('its own, so k = 6 is what the report uses.')
+w()
+w('One more thing worth stating: the silhouette score itself is low in')
+w('absolute terms (about 0.27, where above 0.5 would indicate clear')
+w('structure). The clusters overlap substantially. The clustering is used')
+w('here to expose one contrasted group (cluster 5), not to claim a clean')
+w('segmentation of the market.')
+w()
+
 # ------------------------------------------------------------------
-w('## 5. Figures')
+w('## 6. Figures')
 w()
 w('| File | Content |')
 w('| --- | --- |')

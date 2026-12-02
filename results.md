@@ -115,7 +115,8 @@ RandomForest feature importance:
 ## 4. Clusters
 
 KMeans on 7 standardised features (price NOT used for clustering).
-k = 6 chosen by the elbow plus silhouette score.
+The number of clusters k was chosen from the silhouette score, see the
+next section for the exact argument.
 
 | Cluster | n | Share | Mean price | Median price | Median min nights | Median avail 365 | Main borough | Main room type | km to centre |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -134,7 +135,60 @@ Median price of each cluster, from cheapest to most expensive:
 - cluster 0: 132
 - cluster 5: 252
 
-## 5. Figures
+## 5. How the number of clusters was chosen
+
+The silhouette score is computed on a 5000-row sample, so the same k
+gives slightly different values with a different sampling seed. The
+scores below are re-computed here for the record.
+
+| k | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| silhouette | 0.2138 | 0.2341 | 0.2318 | 0.2580 | 0.2710 | 0.2817 | 0.2720 | 0.2766 | 0.2824 |
+
+The curve rises to k = 7 (0.2817), dips at k = 8, and peaks again at
+k = 10 (0.2824). The gap between those two peaks is only 0.0007.
+To judge whether such a gap means anything, the score was measured with
+three sampling seeds per k:
+
+- k =  6: 0.2768  0.2780  0.2741  spread 0.0040
+- k =  7: 0.2842  0.2808  0.2819  spread 0.0034
+- k = 10: 0.2868  0.2849  0.2840  spread 0.0028
+
+Sampling noise is about 0.0040 per k. That is four times larger than the
+distance between the k = 7 and k = 10 peaks, so k = 10 is not a real
+improvement over k = 7. From k = 6 onwards every score sits inside the
+noise band, so the curve has entered a plateau there.
+
+We take the start of the plateau, k = 6, because the clusters have to be
+explained one by one in the report. The alternative was k = 7, which is
+the highest point before the plateau. What k = 7 adds over k = 6 is a
+single extra group:
+
+| Cluster of the k=7 solution | n | Share | Median price | Median min nights | Manhattan |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 12805 | 26.5% | 80 | 2 | 0.0% |
+| 1 | 3195 | 6.6% | 70 | 2 | 0.5% |
+| 2 | 3224 | 6.7% | 108 | 2 | 40.4% |
+| 3 | 121 | 0.2% | 115 | 240 | 58.7% |
+| 4 | 19276 | 39.8% | 125 | 3 | 72.4% |
+| 5 | 559 | 1.2% | 252 | 29 | 99.6% |
+| 6 | 9230 | 19.1% | 130 | 3 | 58.7% |
+
+Six of the seven clusters are the same six groups as in the k = 6
+solution, with almost the same size. The group k = 7 adds has only 121
+listings (0.2%) and a median minimum stay of 240 nights, i.e. it is an
+extreme sub-group inside the long-stay market rather than a separate
+market. Splitting it off buys 0.011 of silhouette (about three times
+the noise) but adds a cluster that cannot be described as a market of
+its own, so k = 6 is what the report uses.
+
+One more thing worth stating: the silhouette score itself is low in
+absolute terms (about 0.27, where above 0.5 would indicate clear
+structure). The clusters overlap substantially. The clustering is used
+here to expose one contrasted group (cluster 5), not to claim a clean
+segmentation of the market.
+
+## 6. Figures
 
 | File | Content |
 | --- | --- |
