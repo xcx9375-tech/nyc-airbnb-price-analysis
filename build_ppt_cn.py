@@ -222,7 +222,7 @@ box = textbox(s, 8.35, 1.88, 4.25, 4.3)
 tf = box.text_frame
 add_line(tf, '标准化系数（可比）', 15, bold=True, color=ACCENT, first=True, space_after=14)
 for big, small in [('+22%', '整套房  vs  合租房'),
-                   ('+15%', '距时代广场每近 1 个标准差'),
+                   ('+15%', '距时代广场每远 1 个标准差'),
                    ('≈ 0', '评论数（口碑的代理）')]:
     add_line(tf, big, 27, bold=True, space_after=2)
     add_line(tf, small, 14, color=GREY, space_after=16, line=1.3)
